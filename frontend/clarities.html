@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>宝石切磨鉴证台 · 净度鉴级</title>
+  <link rel="stylesheet" href="/static/css/gemfacet.css" />
+</head>
+<body class="gem-shell">
+  <aside class="gem-aside" id="gem-aside"></aside>
+  <main class="gem-main">
+    <header class="gem-head">
+      <h1>净度鉴级</h1>
+      <p class="muted">净度未过禁克拉复称；退琢禁封证书</p>
+      <p id="session-banner" class="muted">加载会话…</p>
+    </header>
+    <div id="flash-bar" class="flash hidden"></div>
+    <section class="card">
+      <div class="card-head"><h2>在台数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div id="data-table"></div>
+    </section>
+    <section class="card">
+      <h2>本工序写入</h2>
+      <form id="action-form" class="grid-form" data-write-only>
+        <label>鉴级号<input name="clarity_no" type="text" required /></label>
+        <label>原石号<input name="stone_no" type="text" required /></label>
+        <label>净度分<input name="grade" type="number" required /></label>
+        <label>净度档<input name="rank" type="text" required /></label>
+        <label>状态<input name="status" type="text" required /></label>
+        <label>备注<input name="note" type="text" /></label>
+        <button type="submit" data-write-only>提交写入</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>工序汇总</h2>
+      <pre id="summary-box" class="mono"></pre>
+      <p class="muted">主链：原石入库 → 切向规划 → 粗磨台 → 精琢面 → 净度鉴级 → 克拉复称 → 镶托出证 → 证书封存</p>
+    </section>
+    <section class="card">
+      <h2>原石联读</h2>
+      <div class="row">
+        <label>原石号<input id="cross-stone" placeholder="例如 ST-紫晶07" /></label>
+        <button type="button" id="btn-cross">联读</button>
+      </div>
+      <pre id="cross-out" class="mono"></pre>
+    </section>
+    <section class="card">
+      <h2>阻断队列（只读）</h2>
+      <div id="triage-hint" class="muted">加载中…</div>
+    </section>
+  </main>
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/pages/clarities.js"></script>
+</body>
+</html>

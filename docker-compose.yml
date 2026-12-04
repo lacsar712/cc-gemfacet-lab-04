@@ -1,0 +1,22 @@
+name: cc-gemfacet-lab-gemfacet-04
+services:
+  gemfacet:
+    build: ./backend
+    container_name: cc-gemfacet-lab-gemfacet-04
+    ports: ["13703:13700"]
+    volumes:
+      - gemfacet_sqlite:/data
+      - ./frontend:/app/frontend:ro
+    environment:
+      GEMFACET_DATA: /data
+      GEMFACET_PORT: "13700"
+      PYTHONPATH: /app/backend
+      GEMFACET_FRONTEND: /app/frontend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:13700/login', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+volumes:
+  gemfacet_sqlite:
