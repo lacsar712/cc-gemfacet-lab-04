@@ -70,12 +70,23 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
             "UPDATE rough_grind SET status=?, updated_at=? WHERE id=?",
             (status, now_iso(), item_id),
         )
+        # 完工灯点亮的同一事务内写鉴证快照完工凭证（每石一张，拒回刷）。
+        if status == "粗磨完工":
+            row = conn.execute("SELECT * FROM rough_grind WHERE id=?", (item_id,)).fetchone()
+            from services import gem_gate
+            gem_gate.issue_rough_voucher_tx(conn, dict(row), actor)
         conn.commit()
     audit("rough_grind", item_id, "status", transition_note("rough_grind", str(old.get("status")), status), actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("记录不存在")
     return item
+
+
+def completion_marker(stone_no: str) -> dict[str, Any]:
+    """粗磨页/精琢闸共用的完工标记读口：完工灯状态 + 鉴证快照凭证。"""
+    from services import gem_gate
+    return gem_gate.rough_completion_lamp(stone_no)
 
 
 def search_keyword(kw: str) -> list[dict[str, Any]]:

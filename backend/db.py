@@ -112,6 +112,43 @@ CREATE TABLE IF NOT EXISTS audit_trail (
     actor TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS gate_snapshot (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    voucher_no TEXT NOT NULL UNIQUE,
+    stone_no TEXT NOT NULL UNIQUE,
+    stage TEXT NOT NULL DEFAULT 'rough_done',
+    rough_no TEXT NOT NULL,
+    rough_status TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    detail TEXT,
+    actor TEXT NOT NULL DEFAULT 'system',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS facet_occupancy (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    stone_no TEXT NOT NULL UNIQUE,
+    facet_no TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT '占用',
+    actor TEXT NOT NULL DEFAULT 'system',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS facet_shadow (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    shadow_no TEXT NOT NULL UNIQUE,
+    stone_no TEXT NOT NULL,
+    rough_no TEXT,
+    rough_status TEXT,
+    fingerprint TEXT NOT NULL,
+    reason_code TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    request_facet_no TEXT,
+    track TEXT NOT NULL DEFAULT 'shadow',
+    kind TEXT NOT NULL DEFAULT 'open_denied',
+    actor TEXT NOT NULL DEFAULT 'system',
+    created_at TEXT NOT NULL
+);
 """
 
 BUSINESS_TABLES = (
@@ -119,22 +156,58 @@ BUSINESS_TABLES = (
     "clarity_grade", "carat_weigh", "mount_issue", "cert_seal",
 )
 
+# 开琢闸三轨账：鉴证快照凭证（工程轨完工凭证）、占用登记（同颗单轨）、
+# 旁路影子归档（未完工偷琢拒痕，旁层只读）。
+GATE_TABLES = ("gate_snapshot", "facet_occupancy", "facet_shadow")
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+
+# 每个 DB 路径只做一次建表/迁移；connect() 每次调用 ensure_db() 时直接命中。
+_ENSURED_PATHS: set[str] = set()
+
+
 def ensure_db() -> None:
+    path_key = str(DB_PATH)
+    if path_key in _ENSURED_PATHS:
+        return
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.executescript(SCHEMA_SQL)
-        conn.commit()
+    # 全量 DDL 包进单个事务：一次提交、一次 fsync（慢盘/9p 环境下显著降低开销）。
+    with sqlite3.connect(DB_PATH, timeout=30, isolation_level=None) as conn:
+        conn.execute("PRAGMA busy_timeout=30000")
+        conn.executescript("BEGIN IMMEDIATE;\n" + SCHEMA_SQL + "\nCOMMIT;")
+    _ENSURED_PATHS.add(path_key)
 
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     ensure_db()
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=30000")
     try:
         yield conn
+    finally:
+        conn.close()
+
+
+@contextmanager
+def immediate_tx() -> Iterator[sqlite3.Connection]:
+    """开写即取 RESERVED 写锁的显式事务，供开琢闸「复核 + 占用登记 + 落行」同事务仲裁。"""
+    ensure_db()
+    conn = sqlite3.connect(DB_PATH, timeout=30, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=30000")
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        yield conn
+        conn.execute("COMMIT")
+    except Exception:
+        try:
+            conn.execute("ROLLBACK")
+        except sqlite3.Error:
+            pass
+        raise
     finally:
         conn.close()
 

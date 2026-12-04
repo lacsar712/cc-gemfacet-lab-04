@@ -12,9 +12,14 @@
     <header class="gem-head">
       <h1>精琢面</h1>
       <p class="muted">面数未满禁鉴级；精琢齐后才净度鉴级</p>
+      <p class="muted gf-gate-hint">开琢闸：粗磨完工灯亮且鉴证快照凭证在档、同颗无在琢轨，才许开精琢；RG-RUB-04 粗磨未完工，试开即拒，拒因钉在下方芯片并记入旁路影子归档。</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card">
+      <div class="card-head"><h2>开琢闸 · 轨道对账（未完工 / 已开琢拆分）</h2><button type="button" id="btn-refresh-board">刷新对账</button></div>
+      <div id="facet-board" class="gf-board"><p class="muted">对账加载中…</p></div>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在台数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>

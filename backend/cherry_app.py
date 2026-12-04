@@ -165,6 +165,18 @@ class ApiRoot:
         if path == "gem/self" and method == "GET":
             _user()
             return _json(gem_gate.self_check())
+        if path == "gem/facet-board" and method == "GET":
+            _user()
+            return _json(gem_gate.reconcile_facet_board())
+        if path == "gem/shadow-reconcile" and method == "GET":
+            _user()
+            return _json(gem_gate.cross_table_check())
+        if len(segments) >= 3 and segments[0] == "gem" and segments[2] == "facet-check" and method == "GET":
+            _user()
+            return _json(gem_gate.facet_open_check(segments[1]))
+        if len(segments) >= 3 and segments[0] == "gem" and segments[2] == "rough-lamp" and method == "GET":
+            _user()
+            return _json(gem_gate.rough_completion_lamp(segments[1]))
         if len(segments) >= 3 and segments[0] == "stone" and segments[2] == "cross" and method == "GET":
             stone_no = segments[1]
             _user()
@@ -186,8 +198,15 @@ def _resource(name: str, tail: list[str]) -> bytes:
     svc = RESOURCES[name]
     method = cherrypy.request.method
     if not tail and method == "GET":
-        _user()
-        return _json({"items": svc.list_items(), "summary": svc.summarize(), "page": svc.page_bundle()})
+        payload: dict[str, Any] = {
+            "items": svc.list_items(),
+            "summary": svc.summarize(),
+            "page": svc.page_bundle(),
+        }
+        if name == "facets":
+            # 精琢列表随附开琢闸轨道对账板：未完工 / 已开琢拆开，拒因卡在芯片上。
+            payload["board"] = facet_svc.board()
+        return _json(payload)
     if len(tail) == 1 and tail[0] == "search" and method == "GET":
         _user()
         kw = cherrypy.request.params.get("q") or ""
@@ -196,6 +215,16 @@ def _resource(name: str, tail: list[str]) -> bytes:
         u = _writer()
         try:
             item = svc.create_item(_body(), u["username"])
+        except gem_gate.FacetGateError as exc:
+            return _json(
+                {
+                    "detail": str(exc),
+                    "reason_code": exc.reason_code,
+                    "chip": exc.chip,
+                    "stone_no": exc.stone_no,
+                },
+                409 if exc.reason_code == "ACTIVE_TRACK_EXISTS" else 400,
+            )
         except ValueError as exc:
             return _json({"detail": str(exc)}, 400)
         return _json({"ok": True, "item": item})
